@@ -1,4 +1,3 @@
-
 name: Build Royal Roulette Vision AI APK
 
 on:
@@ -25,10 +24,21 @@ jobs:
           flutter create --platforms=android --org com.royalvision --project-name royal_roulette_vision /tmp/royal_roulette_vision
           cp lib/main.dart /tmp/royal_roulette_vision/lib/main.dart
 
-      - name: Add Native Android MainActivity
+      - name: Find and Add Native MainActivity
         run: |
-          mkdir -p /tmp/royal_roulette_vision/android/app/src/main/kotlin/com/royalvision/royal_roulette_vision
-          cp android/app/src/main/kotlin/com/royalvision/royal_roulette_vision/MainActivity.kt /tmp/royal_roulette_vision/android/app/src/main/kotlin/com/royalvision/royal_roulette_vision/MainActivity.kt
+          MAIN_ACTIVITY=$(find android -name MainActivity.kt -print -quit)
+
+          if [ -z "$MAIN_ACTIVITY" ]; then
+            echo "ERROR: MainActivity.kt not found in repository"
+            exit 1
+          fi
+
+          echo "Found Kotlin file: $MAIN_ACTIVITY"
+
+          DEST="/tmp/royal_roulette_vision/android/app/src/main/kotlin/com/royalvision/royal_roulette_vision"
+
+          mkdir -p "$DEST"
+          cp "$MAIN_ACTIVITY" "$DEST/MainActivity.kt"
 
       - name: Add Flutter packages
         working-directory: /tmp/royal_roulette_vision
@@ -36,7 +46,7 @@ jobs:
           flutter pub add flutter_overlay_window:^1.0.2
           flutter pub add flutter_screen_recording:^2.0.26
 
-      - name: Configure Android
+      - name: Configure Android Permissions
         working-directory: /tmp/royal_roulette_vision
         run: |
           python3 - <<'PY'
@@ -82,5 +92,5 @@ jobs:
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: Royal-Roulette-Vision-AI-v4
+          name: Royal-Roulette-Vision-AI-v5
           path: /tmp/royal_roulette_vision/build/app/outputs/flutter-apk/app-release.apk
