@@ -25,29 +25,33 @@ jobs:
           flutter create --platforms=android --org com.royalvision --project-name royal_roulette_vision /tmp/royal_roulette_vision
           cp lib/main.dart /tmp/royal_roulette_vision/lib/main.dart
 
-      - name: Add overlay package
+      - name: Add Flutter packages
         working-directory: /tmp/royal_roulette_vision
-        run: flutter pub add flutter_overlay_window:^1.0.2
+        run: |
+          flutter pub add flutter_overlay_window:^1.0.2
+          flutter pub add flutter_screen_recording:^2.0.26
 
-      - name: Configure Android overlay
+      - name: Configure Android
         working-directory: /tmp/royal_roulette_vision
         run: |
           python3 - <<'PY'
           from pathlib import Path
+
           p = Path("android/app/src/main/AndroidManifest.xml")
           s = p.read_text()
-          s = s.replace(
-              '<manifest ',
-              '<manifest xmlns:android="http://schemas.android.com/apk/res/android" ',
-              1
-          ) if 'xmlns:android=' not in s else s
-          permission = '''
+
+          permissions = """
               <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW"/>
               <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
               <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE"/>
-          '''
-          s = s.replace('<application', permission + '\n    <application', 1)
-          service = '''
+              <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION"/>
+              <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
+          """
+
+          if "SYSTEM_ALERT_WINDOW" not in s:
+              s = s.replace("<application", permissions + "\n    <application", 1)
+
+          service = """
               <service
                   android:name="flutter.overlay.window.flutter_overlay_window.OverlayService"
                   android:exported="false"
@@ -56,8 +60,11 @@ jobs:
                       android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
                       android:value="Displays the Royal Vision AI floating window"/>
               </service>
-          '''
-          s = s.replace('</application>', service + '\n    </application>', 1)
+          """
+
+          if "flutter.overlay.window.flutter_overlay_window.OverlayService" not in s:
+              s = s.replace("</application>", service + "\n    </application>", 1)
+
           p.write_text(s)
           PY
 
@@ -70,5 +77,5 @@ jobs:
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: Royal-Roulette-Vision-AI-v2
+          name: Royal-Roulette-Vision-AI-v3
           path: /tmp/royal_roulette_vision/build/app/outputs/flutter-apk/app-release.apk
