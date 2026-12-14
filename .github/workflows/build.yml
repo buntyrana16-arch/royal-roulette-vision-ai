@@ -1,0 +1,37 @@
+name: Build Royal Roulette Vision AI APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+
+      - name: Create Flutter project
+        run: |
+          flutter create --platforms=android --org com.royalvision --project-name royal_roulette_vision /tmp/royal_roulette_vision
+          cp lib/main.dart /tmp/royal_roulette_vision/lib/main.dart
+
+      - name: Build APK
+        working-directory: /tmp/royal_roulette_vision
+        run: |
+          flutter pub get
+          flutter build apk --release
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: Royal-Roulette-Vision-AI
+          path: /tmp/royal_roulette_vision/build/app/outputs/flutter-apk/app-release.apk
