@@ -1,8 +1,18 @@
-
 import 'package:flutter/material.dart';
+import 'package:flutter_overlay_window/flutter_overlay_window.dart';
 
 void main() {
+  WidgetsFlutterBinding.ensureInitialized();
   runApp(const RoyalVisionApp());
+}
+
+@pragma('vm:entry-point')
+void overlayMain() {
+  WidgetsFlutterBinding.ensureInitialized();
+  runApp(const MaterialApp(
+    debugShowCheckedModeBanner: false,
+    home: RoyalFloatingWindow(),
+  ));
 }
 
 class RoyalVisionApp extends StatelessWidget {
@@ -13,344 +23,172 @@ class RoyalVisionApp extends StatelessWidget {
     return MaterialApp(
       debugShowCheckedModeBanner: false,
       title: 'Royal Roulette Vision AI',
-      theme: ThemeData.dark().copyWith(
-        scaffoldBackgroundColor: const Color(0xFF10131B),
-        colorScheme: ColorScheme.fromSeed(
-          seedColor: const Color(0xFFFFC247),
-          brightness: Brightness.dark,
-        ),
-      ),
-      home: const VisionHome(),
+      theme: ThemeData.dark(),
+      home: const HomeScreen(),
     );
   }
 }
 
-class VisionHome extends StatefulWidget {
-  const VisionHome({super.key});
+class HomeScreen extends StatefulWidget {
+  const HomeScreen({super.key});
 
   @override
-  State<VisionHome> createState() => _VisionHomeState();
+  State<HomeScreen> createState() => _HomeScreenState();
 }
 
-class _VisionHomeState extends State<VisionHome> {
-  final TextEditingController numberController =
-      TextEditingController();
+class _HomeScreenState extends State<HomeScreen> {
+  String status = 'Floating window not started';
+  bool loading = false;
 
-  final List<int> results = [];
-  bool tracking = false;
+  Future<void> startFloating() async {
+    setState(() => loading = true);
 
-  static const List<int> redNumbers = [
-    1, 3, 5, 7, 9, 12, 14, 16, 18,
-    19, 21, 23, 25, 27, 30, 32, 34, 36
-  ];
+    try {
+      bool permission =
+          await FlutterOverlayWindow.isPermissionGranted() ?? false;
 
-  void addResult() {
-    final number = int.tryParse(numberController.text);
+      if (!permission) {
+        permission =
+            await FlutterOverlayWindow.requestPermission() ?? false;
+      }
 
-    if (number == null || number < 0 || number > 36) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Enter a number from 0 to 36')),
+      if (!permission) {
+        setState(() => status = 'Overlay permission denied');
+        return;
+      }
+
+      await FlutterOverlayWindow.showOverlay(
+        height: 190,
+        width: 280,
+        enableDrag: true,
+        overlayTitle: 'Royal Vision AI',
+        overlayContent: 'Floating analysis window',
       );
-      return;
+
+      setState(() => status = 'Floating window started');
+    } catch (e) {
+      setState(() => status = 'Error: $e');
+    } finally {
+      setState(() => loading = false);
     }
-
-    setState(() {
-      results.insert(0, number);
-      numberController.clear();
-    });
   }
 
-  Color numberColor(int number) {
-    if (number == 0) return const Color(0xFF159B65);
-    return redNumbers.contains(number)
-        ? const Color(0xFFE44747)
-        : const Color(0xFF292D38);
-  }
-
-  @override
-  void dispose() {
-    numberController.dispose();
-    super.dispose();
+  Future<void> stopFloating() async {
+    await FlutterOverlayWindow.closeOverlay();
+    setState(() => status = 'Floating window closed');
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      backgroundColor: const Color(0xFF10131B),
       appBar: AppBar(
         backgroundColor: const Color(0xFF191E29),
         title: const Text(
           'ROYAL ROULETTE',
-          style: TextStyle(
-            color: Color(0xFFFFC247),
-            fontWeight: FontWeight.bold,
-            letterSpacing: 1.5,
-          ),
+          style: TextStyle(color: Color(0xFFFFC247)),
         ),
-        actions: const [
-          Padding(
-            padding: EdgeInsets.all(16),
-            child: Icon(Icons.auto_awesome,
-                color: Color(0xFFFFC247)),
-          )
-        ],
       ),
-      body: SafeArea(
-        child: ListView(
-          padding: const EdgeInsets.all(16),
+      body: Padding(
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            const SizedBox(height: 35),
+            const Icon(Icons.radar,
+                size: 75, color: Color(0xFFFFC247)),
+            const SizedBox(height: 15),
             const Text(
-              'VISION AI',
+              'VISION AI 2.0',
+              textAlign: TextAlign.center,
               style: TextStyle(
-                fontSize: 27,
-                fontWeight: FontWeight.bold,
-                color: Color(0xFFFFC247),
-              ),
-            ),
-            const SizedBox(height: 5),
-            const Text(
-              'Evolution Auto Speed Roulette • European 0–36',
-              style: TextStyle(color: Colors.white60),
-            ),
-            const SizedBox(height: 20),
-
-            Container(
-              padding: const EdgeInsets.all(18),
-              decoration: BoxDecoration(
-                color: const Color(0xFF1B2230),
-                borderRadius: BorderRadius.circular(18),
-                border: Border.all(
-                  color: const Color(0xFFFFC247).withOpacity(0.4),
-                ),
-              ),
-              child: Column(
-                children: [
-                  const Icon(
-                    Icons.radar,
-                    size: 58,
-                    color: Color(0xFFFFC247),
-                  ),
-                  const SizedBox(height: 12),
-                  const Text(
-                    'LIVE VISION TRACKING',
-                    style: TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    tracking
-                        ? 'Tracking mode selected'
-                        : 'Screen capture not connected',
-                    style: const TextStyle(color: Colors.white60),
-                  ),
-                  const SizedBox(height: 16),
-                  SizedBox(
-                    width: double.infinity,
-                    child: ElevatedButton.icon(
-                      onPressed: () {
-                        setState(() {
-                          tracking = !tracking;
-                        });
-                      },
-                      icon: Icon(
-                        tracking ? Icons.stop : Icons.play_arrow,
-                      ),
-                      label: Text(
-                        tracking
-                            ? 'STOP TRACKING'
-                            : 'START TRACKING',
-                      ),
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFFFFC247),
-                        foregroundColor: Colors.black,
-                        padding: const EdgeInsets.all(15),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  const Text(
-                    'Prototype only: this button does not yet capture '
-                    'the casino screen or track the ball.',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontSize: 11,
-                      color: Colors.white54,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-
-            const SizedBox(height: 20),
-
-            const Text(
-              'ANALYSIS PANEL',
-              style: TextStyle(
-                fontSize: 18,
-                fontWeight: FontWeight.bold,
-                color: Color(0xFFFFC247),
-              ),
-            ),
-            const SizedBox(height: 12),
-
-            Row(
-              children: [
-                Expanded(
-                  child: infoCard(
-                    'GAME',
-                    'European',
-                    Icons.casino,
-                  ),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: infoCard(
-                    'NUMBERS',
-                    '0 – 36',
-                    Icons.grid_view,
-                  ),
-                ),
-              ],
-            ),
-
-            const SizedBox(height: 12),
-
-            Container(
-              padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                color: const Color(0xFF1B2230),
-                borderRadius: BorderRadius.circular(16),
-              ),
-              child: const Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'PREDICTION STATUS',
-                    style: TextStyle(
-                      color: Color(0xFFFFC247),
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                  SizedBox(height: 12),
-                  Text('Potential number: Not available'),
-                  SizedBox(height: 8),
-                  Text('Confidence: Not calculated'),
-                  SizedBox(height: 8),
-                  Text('Ball tracking: Awaiting screen capture'),
-                ],
-              ),
-            ),
-
-            const SizedBox(height: 22),
-
-            const Text(
-              'MANUAL RESULT HISTORY',
-              style: TextStyle(
-                fontSize: 18,
+                fontSize: 28,
                 fontWeight: FontWeight.bold,
                 color: Color(0xFFFFC247),
               ),
             ),
             const SizedBox(height: 10),
-
-            Row(
-              children: [
-                Expanded(
-                  child: TextField(
-                    controller: numberController,
-                    keyboardType: TextInputType.number,
-                    decoration: InputDecoration(
-                      hintText: 'Enter result (0–36)',
-                      filled: true,
-                      fillColor: const Color(0xFF1B2230),
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 10),
-                ElevatedButton(
-                  onPressed: addResult,
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFFFFC247),
-                    foregroundColor: Colors.black,
-                    padding: const EdgeInsets.all(17),
-                  ),
-                  child: const Text('ADD'),
-                ),
-              ],
+            const Text(
+              'Evolution Auto Speed Roulette',
+              textAlign: TextAlign.center,
+              style: TextStyle(color: Colors.white70),
             ),
-
-            const SizedBox(height: 14),
-
-            if (results.isEmpty)
-              const Center(
-                child: Padding(
-                  padding: EdgeInsets.all(20),
-                  child: Text(
-                    'No results recorded yet',
-                    style: TextStyle(color: Colors.white54),
-                  ),
-                ),
-              )
-            else
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: results.map((number) {
-                  return CircleAvatar(
-                    backgroundColor: numberColor(number),
-                    child: Text(
-                      '$number',
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                  );
-                }).toList(),
+            const SizedBox(height: 40),
+            ElevatedButton.icon(
+              onPressed: loading ? null : startFloating,
+              icon: const Icon(Icons.open_in_new),
+              label: const Text('START FLOATING AI'),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: const Color(0xFFFFC247),
+                foregroundColor: Colors.black,
+                padding: const EdgeInsets.all(18),
               ),
-
+            ),
+            const SizedBox(height: 15),
+            OutlinedButton.icon(
+              onPressed: stopFloating,
+              icon: const Icon(Icons.close),
+              label: const Text('CLOSE FLOATING WINDOW'),
+              style: OutlinedButton.styleFrom(
+                padding: const EdgeInsets.all(16),
+              ),
+            ),
             const SizedBox(height: 25),
-            const Center(
-              child: Text(
-                'ROYAL VISION AI • VERSION 1.0',
-                style: TextStyle(
-                  color: Colors.white38,
-                  letterSpacing: 1.2,
-                  fontSize: 11,
-                ),
-              ),
+            Text(
+              status,
+              textAlign: TextAlign.center,
+              style: const TextStyle(color: Colors.white70),
+            ),
+            const Spacer(),
+            const Text(
+              'Floating display prototype. Live screen capture '
+              'and ball tracking are not connected yet.',
+              textAlign: TextAlign.center,
+              style: TextStyle(color: Colors.white54, fontSize: 12),
             ),
           ],
         ),
       ),
     );
   }
+}
 
-  Widget infoCard(String title, String value, IconData icon) {
-    return Container(
-      padding: const EdgeInsets.all(15),
-      decoration: BoxDecoration(
-        color: const Color(0xFF1B2230),
-        borderRadius: BorderRadius.circular(15),
-      ),
-      child: Column(
-        children: [
-          Icon(icon, color: const Color(0xFFFFC247), size: 28),
-          const SizedBox(height: 8),
-          Text(title, style: const TextStyle(color: Colors.white54)),
-          const SizedBox(height: 5),
-          Text(
-            value,
-            style: const TextStyle(
-              fontWeight: FontWeight.bold,
-              fontSize: 16,
+class RoyalFloatingWindow extends StatelessWidget {
+  const RoyalFloatingWindow({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: Colors.transparent,
+      child: Container(
+        decoration: BoxDecoration(
+          color: const Color(0xFF191E29),
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(color: const Color(0xFFFFC247)),
+        ),
+        padding: const EdgeInsets.all(12),
+        child: const Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Text(
+              'ROYAL VISION AI',
+              style: TextStyle(
+                color: Color(0xFFFFC247),
+                fontWeight: FontWeight.bold,
+                fontSize: 17,
+              ),
             ),
-          ),
-        ],
+            SizedBox(height: 12),
+            Icon(Icons.radar, color: Color(0xFFFFC247), size: 35),
+            SizedBox(height: 8),
+            Text('FLOATING WINDOW ACTIVE'),
+            SizedBox(height: 5),
+            Text(
+              'Awaiting screen analysis',
+              style: TextStyle(color: Colors.white60, fontSize: 11),
+            ),
+          ],
+        ),
       ),
     );
   }
