@@ -25,6 +25,11 @@ jobs:
           flutter create --platforms=android --org com.royalvision --project-name royal_roulette_vision /tmp/royal_roulette_vision
           cp lib/main.dart /tmp/royal_roulette_vision/lib/main.dart
 
+      - name: Add Native Android MainActivity
+        run: |
+          mkdir -p /tmp/royal_roulette_vision/android/app/src/main/kotlin/com/royalvision/royal_roulette_vision
+          cp android/app/src/main/kotlin/com/royalvision/royal_roulette_vision/MainActivity.kt /tmp/royal_roulette_vision/android/app/src/main/kotlin/com/royalvision/royal_roulette_vision/MainActivity.kt
+
       - name: Add Flutter packages
         working-directory: /tmp/royal_roulette_vision
         run: |
@@ -77,5 +82,5 @@ jobs:
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: Royal-Roulette-Vision-AI-v3
+          name: Royal-Roulette-Vision-AI-v4
           path: /tmp/royal_roulette_vision/build/app/outputs/flutter-apk/app-release.apk
