@@ -86,7 +86,9 @@ class ScreenCaptureService : Service() {
             val metrics = DisplayMetrics()
 
             @Suppress("DEPRECATION")
-            val wm = getSystemService(Context.WINDOW_SERVICE) as WindowManager
+            val wm = getSystemService(
+                Context.WINDOW_SERVICE
+            ) as WindowManager
 
             @Suppress("DEPRECATION")
             wm.defaultDisplay.getRealMetrics(metrics)
@@ -108,9 +110,12 @@ class ScreenCaptureService : Service() {
                         if (frameCount == 1L || frameCount % 30L == 0L) {
                             Log.d(
                                 TAG,
-                                "Frames received: $frameCount, size: ${image.width}x${image.height}"
+                                "Frames received: $frameCount"
                             )
+
+                            MainActivity.sendFrameCount(frameCount)
                         }
+
                     } catch (e: Exception) {
                         Log.e(TAG, "Frame processing error", e)
                     } finally {
@@ -156,6 +161,7 @@ class ScreenCaptureService : Service() {
                 "Royal Vision Capture",
                 NotificationManager.IMPORTANCE_LOW
             )
+
             getSystemService(NotificationManager::class.java)
                 .createNotificationChannel(channel)
         }
