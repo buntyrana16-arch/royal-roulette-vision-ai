@@ -1,3 +1,4 @@
+
 name: Build Royal Roulette Vision AI APK
 
 on:
@@ -24,21 +25,26 @@ jobs:
           flutter create --platforms=android --org com.royalvision --project-name royal_roulette_vision /tmp/royal_roulette_vision
           cp lib/main.dart /tmp/royal_roulette_vision/lib/main.dart
 
-      - name: Find and Add Native MainActivity
+      - name: Add Native Android Kotlin Files
         run: |
+          DEST="/tmp/royal_roulette_vision/android/app/src/main/kotlin/com/royalvision/royal_roulette_vision"
+          mkdir -p "$DEST"
+
           MAIN_ACTIVITY=$(find android -name MainActivity.kt -print -quit)
+          CAPTURE_SERVICE=$(find android -name ScreenCaptureService.kt -print -quit)
 
           if [ -z "$MAIN_ACTIVITY" ]; then
-            echo "ERROR: MainActivity.kt not found in repository"
+            echo "ERROR: MainActivity.kt not found"
             exit 1
           fi
 
-          echo "Found Kotlin file: $MAIN_ACTIVITY"
+          if [ -z "$CAPTURE_SERVICE" ]; then
+            echo "ERROR: ScreenCaptureService.kt not found"
+            exit 1
+          fi
 
-          DEST="/tmp/royal_roulette_vision/android/app/src/main/kotlin/com/royalvision/royal_roulette_vision"
-
-          mkdir -p "$DEST"
           cp "$MAIN_ACTIVITY" "$DEST/MainActivity.kt"
+          cp "$CAPTURE_SERVICE" "$DEST/ScreenCaptureService.kt"
 
       - name: Add Flutter packages
         working-directory: /tmp/royal_roulette_vision
@@ -46,7 +52,7 @@ jobs:
           flutter pub add flutter_overlay_window:^1.0.2
           flutter pub add flutter_screen_recording:^2.0.26
 
-      - name: Configure Android Permissions
+      - name: Configure Android Manifest
         working-directory: /tmp/royal_roulette_vision
         run: |
           python3 - <<'PY'
@@ -66,7 +72,7 @@ jobs:
           if "SYSTEM_ALERT_WINDOW" not in s:
               s = s.replace("<application", permissions + "\n    <application", 1)
 
-          service = """
+          services = """
               <service
                   android:name="flutter.overlay.window.flutter_overlay_window.OverlayService"
                   android:exported="false"
@@ -75,10 +81,15 @@ jobs:
                       android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
                       android:value="Displays the Royal Vision AI floating window"/>
               </service>
+
+              <service
+                  android:name="com.royalvision.royal_roulette_vision.ScreenCaptureService"
+                  android:exported="false"
+                  android:foregroundServiceType="mediaProjection"/>
           """
 
-          if "flutter.overlay.window.flutter_overlay_window.OverlayService" not in s:
-              s = s.replace("</application>", service + "\n    </application>", 1)
+          if "ScreenCaptureService" not in s:
+              s = s.replace("</application>", services + "\n</application>", 1)
 
           p.write_text(s)
           PY
@@ -92,5 +103,5 @@ jobs:
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: Royal-Roulette-Vision-AI-v5
+          name: Royal-Roulette-Vision-AI-v6
           path: /tmp/royal_roulette_vision/build/app/outputs/flutter-apk/app-release.apk
