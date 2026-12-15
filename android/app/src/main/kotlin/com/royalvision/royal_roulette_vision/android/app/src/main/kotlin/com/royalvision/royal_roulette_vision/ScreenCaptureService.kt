@@ -9,6 +9,7 @@ import android.media.projection.MediaProjection
 import android.media.projection.MediaProjectionManager
 import android.os.*
 import android.util.DisplayMetrics
+import android.util.Log
 import android.view.WindowManager
 import android.graphics.PixelFormat
 
@@ -19,11 +20,13 @@ class ScreenCaptureService : Service() {
         const val EXTRA_DATA = "result_data"
         const val ACTION_STOP = "royal_vision.STOP_CAPTURE"
         const val CHANNEL_ID = "royal_capture_channel"
+        private const val TAG = "RoyalVisionCapture"
     }
 
     private var projection: MediaProjection? = null
     private var display: VirtualDisplay? = null
     private var reader: ImageReader? = null
+    private var frameCount = 0L
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -58,8 +61,9 @@ class ScreenCaptureService : Service() {
 
         val notification = Notification.Builder(this, CHANNEL_ID)
             .setContentTitle("Royal Vision AI")
-            .setContentText("Screen capture active")
+            .setContentText("Live screen capture is active")
             .setSmallIcon(android.R.drawable.ic_menu_view)
+            .setOngoing(true)
             .build()
 
         if (Build.VERSION.SDK_INT >= 29) {
@@ -96,8 +100,24 @@ class ScreenCaptureService : Service() {
 
             reader?.setOnImageAvailableListener({ source ->
                 val image = source.acquireLatestImage()
-                image?.close()
-            }, null)
+
+                if (image != null) {
+                    try {
+                        frameCount++
+
+                        if (frameCount == 1L || frameCount % 30L == 0L) {
+                            Log.d(
+                                TAG,
+                                "Frames received: $frameCount, size: ${image.width}x${image.height}"
+                            )
+                        }
+                    } catch (e: Exception) {
+                        Log.e(TAG, "Frame processing error", e)
+                    } finally {
+                        image.close()
+                    }
+                }
+            }, Handler(Looper.getMainLooper()))
 
             projection?.registerCallback(
                 object : MediaProjection.Callback() {
@@ -119,7 +139,10 @@ class ScreenCaptureService : Service() {
                 null
             )
 
+            Log.d(TAG, "Screen capture started")
+
         } catch (e: Exception) {
+            Log.e(TAG, "Capture startup failed", e)
             stopCapture()
         }
 
@@ -141,10 +164,15 @@ class ScreenCaptureService : Service() {
     private fun stopCapture() {
         display?.release()
         display = null
+
+        reader?.setOnImageAvailableListener(null, null)
         reader?.close()
         reader = null
-        projection?.stop()
+
+        val oldProjection = projection
         projection = null
+        oldProjection?.stop()
+
         stopForeground(STOP_FOREGROUND_REMOVE)
         stopSelf()
     }
@@ -152,7 +180,7 @@ class ScreenCaptureService : Service() {
     override fun onDestroy() {
         display?.release()
         reader?.close()
-        projection?.stop()
+        projection = null
         super.onDestroy()
     }
 }
