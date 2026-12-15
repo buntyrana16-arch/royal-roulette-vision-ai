@@ -1,9 +1,13 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_overlay_window/flutter_overlay_window.dart';
 
 const MethodChannel captureChannel =
     MethodChannel('royal_vision/capture');
+
+const EventChannel frameChannel =
+    EventChannel('royal_vision/frames');
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -44,6 +48,35 @@ class _HomeScreenState extends State<HomeScreen> {
   String status = 'Ready';
   bool loading = false;
   bool capturing = false;
+
+  int frameCount = 0;
+  DateTime? lastFrameUpdate;
+  StreamSubscription<dynamic>? frameSubscription;
+
+  @override
+  void initState() {
+    super.initState();
+    listenToFrames();
+  }
+
+  void listenToFrames() {
+    frameSubscription = frameChannel.receiveBroadcastStream().listen(
+      (event) {
+        if (!mounted) return;
+
+        setState(() {
+          frameCount = (event as num).toInt();
+          lastFrameUpdate = DateTime.now();
+        });
+      },
+      onError: (error) {
+        if (!mounted) return;
+        setState(() {
+          status = 'Frame stream error: $error';
+        });
+      },
+    );
+  }
 
   Future<void> startFloating() async {
     setState(() {
@@ -91,6 +124,8 @@ class _HomeScreenState extends State<HomeScreen> {
       final result =
           await captureChannel.invokeMethod('startCapture');
 
+      if (!mounted) return;
+
       setState(() {
         capturing = true;
         status = result?.toString() ?? 'Capture started';
@@ -104,25 +139,38 @@ class _HomeScreenState extends State<HomeScreen> {
     } catch (e) {
       setState(() => status = 'Error: $e');
     } finally {
-      setState(() => loading = false);
+      if (mounted) {
+        setState(() => loading = false);
+      }
     }
   }
 
   Future<void> stopCapture() async {
     try {
       await captureChannel.invokeMethod('stopCapture');
+
+      if (!mounted) return;
+
       setState(() {
         capturing = false;
         status = 'Screen capture stopped';
       });
     } catch (e) {
-      setState(() => status = 'Capture module not connected yet');
+      if (!mounted) return;
+      setState(() => status = 'Capture module error: $e');
     }
   }
 
   Future<void> stopFloating() async {
     await FlutterOverlayWindow.closeOverlay();
+    if (!mounted) return;
     setState(() => status = 'Floating window closed');
+  }
+
+  @override
+  void dispose() {
+    frameSubscription?.cancel();
+    super.dispose();
   }
 
   @override
@@ -162,6 +210,7 @@ class _HomeScreenState extends State<HomeScreen> {
               style: TextStyle(color: Colors.white70),
             ),
             const SizedBox(height: 28),
+
             ElevatedButton.icon(
               onPressed: loading ? null : startFloating,
               icon: const Icon(Icons.open_in_new),
@@ -172,7 +221,9 @@ class _HomeScreenState extends State<HomeScreen> {
                 padding: const EdgeInsets.all(18),
               ),
             ),
+
             const SizedBox(height: 12),
+
             ElevatedButton.icon(
               onPressed: loading ? null : startCapture,
               icon: const Icon(Icons.screen_share),
@@ -183,31 +234,51 @@ class _HomeScreenState extends State<HomeScreen> {
                 padding: const EdgeInsets.all(18),
               ),
             ),
+
             const SizedBox(height: 12),
+
             OutlinedButton.icon(
               onPressed: stopCapture,
               icon: const Icon(Icons.stop_circle),
               label: const Text('STOP SCREEN CAPTURE'),
             ),
+
             const SizedBox(height: 12),
+
             OutlinedButton.icon(
               onPressed: stopFloating,
               icon: const Icon(Icons.close),
               label: const Text('CLOSE FLOATING WINDOW'),
             ),
+
             const SizedBox(height: 25),
+
             _panel(
               'SYSTEM STATUS',
               status,
               capturing ? 'Capture: Active' : 'Capture: Not connected',
             ),
+
             const SizedBox(height: 16),
+
+            _panel(
+              'LIVE FRAME COUNTER',
+              'Total Frames Received: $frameCount',
+              lastFrameUpdate == null
+                  ? 'Last Frame Update: Waiting'
+                  : 'Last Frame Update: ${lastFrameUpdate!.toLocal()}',
+            ),
+
+            const SizedBox(height: 16),
+
             _panel(
               'VISION ANALYSIS',
-              'Wheel detection: Awaiting frames',
-              'Ball tracking: Awaiting frames',
+              'Wheel detection: Awaiting analysis',
+              'Ball tracking: Awaiting analysis',
             ),
+
             const SizedBox(height: 20),
+
             const Text(
               'Experimental analysis only. No guaranteed roulette outcome.',
               textAlign: TextAlign.center,
@@ -230,11 +301,13 @@ class _HomeScreenState extends State<HomeScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(title,
-              style: const TextStyle(
-                color: Color(0xFFFFC247),
-                fontWeight: FontWeight.bold,
-              )),
+          Text(
+            title,
+            style: const TextStyle(
+              color: Color(0xFFFFC247),
+              fontWeight: FontWeight.bold,
+            ),
+          ),
           const SizedBox(height: 12),
           Text(first),
           const SizedBox(height: 8),
