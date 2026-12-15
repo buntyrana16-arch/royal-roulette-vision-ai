@@ -1,11 +1,11 @@
 
 package com.royalvision.royal_roulette_vision
 
+import android.app.Activity
 import android.content.Context
 import android.content.Intent
 import android.media.projection.MediaProjectionManager
-import android.app.Activity
-import android.os.Bundle
+import android.os.Build
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
@@ -25,9 +25,14 @@ class MainActivity : FlutterActivity() {
         ).setMethodCallHandler { call, result ->
 
             when (call.method) {
+
                 "startCapture" -> {
                     if (pendingResult != null) {
-                        result.error("BUSY", "Request already running", null)
+                        result.error(
+                            "BUSY",
+                            "Capture permission request already running",
+                            null
+                        )
                         return@setMethodCallHandler
                     }
 
@@ -38,7 +43,6 @@ class MainActivity : FlutterActivity() {
 
                         pendingResult = result
 
-                        @Suppress("DEPRECATION")
                         startActivityForResult(
                             manager.createScreenCaptureIntent(),
                             CAPTURE_REQUEST_CODE
@@ -46,12 +50,33 @@ class MainActivity : FlutterActivity() {
 
                     } catch (e: Exception) {
                         pendingResult = null
-                        result.error("CAPTURE_ERROR", e.message, null)
+                        result.error(
+                            "CAPTURE_ERROR",
+                            e.message,
+                            null
+                        )
                     }
                 }
 
                 "stopCapture" -> {
-                    result.success("No capture service is running yet.")
+                    try {
+                        val intent = Intent(
+                            this,
+                            ScreenCaptureService::class.java
+                        ).apply {
+                            action = ScreenCaptureService.ACTION_STOP
+                        }
+
+                        startService(intent)
+                        result.success("Screen capture stop requested")
+
+                    } catch (e: Exception) {
+                        result.error(
+                            "STOP_ERROR",
+                            e.message,
+                            null
+                        )
+                    }
                 }
 
                 else -> result.notImplemented()
@@ -67,21 +92,51 @@ class MainActivity : FlutterActivity() {
     ) {
         super.onActivityResult(requestCode, resultCode, data)
 
-        if (requestCode == CAPTURE_REQUEST_CODE) {
-            val callback = pendingResult
-            pendingResult = null
+        if (requestCode != CAPTURE_REQUEST_CODE) return
 
-            if (resultCode == Activity.RESULT_OK && data != null) {
-                callback?.success(
-                    "Screen capture permission granted. Capture service integration is next."
+        val callback = pendingResult
+        pendingResult = null
+
+        if (resultCode != Activity.RESULT_OK || data == null) {
+            callback?.error(
+                "CAPTURE_DENIED",
+                "Screen capture permission denied",
+                null
+            )
+            return
+        }
+
+        try {
+            val serviceIntent = Intent(
+                this,
+                ScreenCaptureService::class.java
+            ).apply {
+                putExtra(
+                    ScreenCaptureService.EXTRA_RESULT_CODE,
+                    resultCode
                 )
-            } else {
-                callback?.error(
-                    "CAPTURE_DENIED",
-                    "Screen capture permission denied",
-                    null
+                putExtra(
+                    ScreenCaptureService.EXTRA_DATA,
+                    data
                 )
             }
+
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                startForegroundService(serviceIntent)
+            } else {
+                startService(serviceIntent)
+            }
+
+            callback?.success(
+                "Screen capture service start requested"
+            )
+
+        } catch (e: Exception) {
+            callback?.error(
+                "SERVICE_START_ERROR",
+                e.message,
+                null
+            )
         }
     }
 }
