@@ -1,4 +1,3 @@
-
 package com.royalvision.royal_roulette_vision
 
 import android.app.Notification
@@ -14,10 +13,13 @@ import android.media.ImageReader
 import android.media.projection.MediaProjection
 import android.media.projection.MediaProjectionManager
 import android.os.Build
+import android.os.Handler
+import android.os.HandlerThread
 import android.os.IBinder
 import android.util.DisplayMetrics
 import android.view.WindowManager
 import android.graphics.PixelFormat
+import android.util.Log
 
 class ScreenCaptureService : Service() {
 
@@ -28,11 +30,16 @@ class ScreenCaptureService : Service() {
 
         private const val CHANNEL_ID = "royal_capture_channel"
         private const val NOTIFICATION_ID = 3001
+        private const val TAG = "RoyalVisionCapture"
     }
 
     private var projection: MediaProjection? = null
     private var virtualDisplay: VirtualDisplay? = null
     private var imageReader: ImageReader? = null
+    private var captureThread: HandlerThread? = null
+    private var captureHandler: Handler? = null
+
+    private var frameCount = 0L
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -105,6 +112,10 @@ class ScreenCaptureService : Service() {
             val height = metrics.heightPixels
             val density = metrics.densityDpi
 
+            captureThread = HandlerThread("RoyalVisionFrames")
+            captureThread?.start()
+            captureHandler = Handler(captureThread!!.looper)
+
             imageReader = ImageReader.newInstance(
                 width,
                 height,
@@ -113,9 +124,28 @@ class ScreenCaptureService : Service() {
             )
 
             imageReader?.setOnImageAvailableListener({ reader ->
+
                 val image = reader.acquireLatestImage()
-                image?.close()
-            }, null)
+
+                if (image != null) {
+                    try {
+                        frameCount++
+
+                        if (frameCount == 1L || frameCount % 30L == 0L) {
+                            Log.d(
+                                TAG,
+                                "Frames received: $frameCount, " +
+                                    "size: ${image.width}x${image.height}"
+                            )
+                        }
+                    } catch (e: Exception) {
+                        Log.e(TAG, "Frame processing error", e)
+                    } finally {
+                        image.close()
+                    }
+                }
+
+            }, captureHandler)
 
             projection?.registerCallback(
                 object : MediaProjection.Callback() {
@@ -123,7 +153,7 @@ class ScreenCaptureService : Service() {
                         stopCapture()
                     }
                 },
-                null
+                captureHandler
             )
 
             virtualDisplay = projection?.createVirtualDisplay(
@@ -134,10 +164,13 @@ class ScreenCaptureService : Service() {
                 DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR,
                 imageReader?.surface,
                 null,
-                null
+                captureHandler
             )
 
+            Log.d(TAG, "Screen capture started: ${width}x${height}")
+
         } catch (e: Exception) {
+            Log.e(TAG, "Capture startup failed", e)
             stopCapture()
         }
 
@@ -163,11 +196,16 @@ class ScreenCaptureService : Service() {
         virtualDisplay?.release()
         virtualDisplay = null
 
+        imageReader?.setOnImageAvailableListener(null, null)
         imageReader?.close()
         imageReader = null
 
         projection?.stop()
         projection = null
+
+        captureThread?.quitSafely()
+        captureThread = null
+        captureHandler = null
 
         stopForeground(STOP_FOREGROUND_REMOVE)
         stopSelf()
@@ -177,6 +215,9 @@ class ScreenCaptureService : Service() {
         virtualDisplay?.release()
         imageReader?.close()
         projection?.stop()
+
+        captureThread?.quitSafely()
+
         super.onDestroy()
     }
 }
